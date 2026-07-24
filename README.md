@@ -24,6 +24,18 @@ device containing a miniature mechanical solar system beneath an optical dome.
 The scene uses Blender 5.2 LTS, Eevee for animation previews, and Cycles on
 Apple Metal for the photoreal final.
 
+## Inspect and move the solar system
+
+1. Open `HELIOS-01.blend`.
+2. The scene opens on frame 108 with `SOLAR SYSTEM — MOVE ME` selected.
+3. Press `G` to move, `R` to rotate, or `S` to scale the complete mechanism.
+4. Use the middle mouse button to orbit the viewport, Shift + middle mouse to
+   pan, and the scroll wheel to zoom.
+
+The optical dome is hidden in the viewport by default because Blender's solid
+viewport shading makes its transparent material look opaque. It remains in the
+Outliner as `Optical dome` and can be re-enabled when needed.
+
 ## Render the video preview
 
 ```bash

@@ -1000,6 +1000,7 @@ def build_scene() -> None:
     # Keep the canopy modeled and animated for editability, but leave it out of
     # the hero render so the miniature mechanism reads like an open instrument.
     dome.hide_render = True
+    dome.hide_viewport = True
 
     # Hero floor with a gentle reflection.
     floor_mat = principled_material(
@@ -1083,9 +1084,21 @@ def build_scene() -> None:
     camera.keyframe_insert("location", frame=FRAME_END)
     camera.data.keyframe_insert("lens", frame=FRAME_END)
 
-    # A slight floating motion keeps the shot alive.
+    # Give the user one obvious transform for the complete celestial mechanism.
+    solar_root = empty("SOLAR SYSTEM — MOVE ME", (0.0, 0.0, 0.0))
+    solar_root.empty_display_type = "ARROWS"
+    solar_root.empty_display_size = 0.85
+    solar_root.show_in_front = True
+    solar_root["How to move"] = "Select this object, then press G, R, or S."
+    for col in (orbit_col, planets_col):
+        for obj in list(col.objects):
+            if obj.parent is None:
+                obj.parent = solar_root
+
+    # A slight floating motion keeps the complete device alive.
     base_root = empty("Device motion root", (0.0, 0.0, 0.0))
-    for col in (housing_col, controls_col, orbit_col, planets_col, glass_col):
+    solar_root.parent = base_root
+    for col in (housing_col, controls_col, glass_col):
         for obj in list(col.objects):
             if obj.parent is None:
                 obj.parent = base_root
@@ -1097,6 +1110,9 @@ def build_scene() -> None:
     base_root.keyframe_insert("location", frame=FRAME_END)
 
     scene.frame_set(108)
+    bpy.ops.object.select_all(action="DESELECT")
+    solar_root.select_set(True)
+    bpy.context.view_layer.objects.active = solar_root
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "HELIOS-01.blend"))
     if os.environ.get("HELIOS_SKIP_RENDER") != "1":
         scene.render.filepath = str(OUTPUT / "helios-01-hero.png")
