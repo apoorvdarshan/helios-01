@@ -3,10 +3,15 @@
 HELIOS-01 is an animated fictional pocket orrery: a black-titanium handheld
 device containing a miniature mechanical solar system beneath an optical dome.
 
+## Blender preview
+
+![HELIOS-01 playing inside Blender](output/helios-01-blender-demo.gif)
+
 ## Included
 
 - `HELIOS-01.blend` — editable Blender scene with a 144-frame animation
 - `create_helios.py` — deterministic scene-generation script
+- `output/helios-01-blender-demo.gif` — optimized recording of the project playing inside Blender
 - `output/helios-01-hero.png` — rendered hero frame
 - `output/helios-01-final.png` — Cycles/Metal final product render
 - `output/helios-01-realistic.png` — restrained photoreal material and lighting pass
