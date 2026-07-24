@@ -101,12 +101,12 @@ def sun_material() -> bpy.types.Material:
     noise.inputs["Scale"].default_value = 4.2
     noise.inputs["Detail"].default_value = 4.0
     noise.inputs["Roughness"].default_value = 0.72
-    ramp.color_ramp.elements[0].position = 0.2
-    ramp.color_ramp.elements[0].color = (1.0, 0.025, 0.002, 1.0)
-    ramp.color_ramp.elements[1].position = 0.78
-    ramp.color_ramp.elements[1].color = (1.0, 0.75, 0.12, 1.0)
-    ramp.color_ramp.elements.new(0.52).color = (1.0, 0.18, 0.015, 1.0)
-    emission.inputs["Strength"].default_value = 4.6
+    ramp.color_ramp.elements[0].position = 0.18
+    ramp.color_ramp.elements[0].color = (0.25, 0.04, 0.002, 1.0)
+    ramp.color_ramp.elements[1].position = 0.82
+    ramp.color_ramp.elements[1].color = (1.0, 0.78, 0.22, 1.0)
+    ramp.color_ramp.elements.new(0.54).color = (1.0, 0.38, 0.015, 1.0)
+    emission.inputs["Strength"].default_value = 1.25
 
     links.new(tex.outputs["Generated"], noise.inputs["Vector"])
     links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
@@ -145,13 +145,60 @@ def celestial_material(
     *,
     banded: bool = False,
 ) -> bpy.types.Material:
+    palettes = {
+        "Mercury": (
+            (0.025, 0.022, 0.019, 1.0),
+            (0.14, 0.12, 0.105, 1.0),
+            (0.34, 0.31, 0.27, 1.0),
+        ),
+        "Venus": (
+            (0.12, 0.045, 0.008, 1.0),
+            (0.48, 0.19, 0.028, 1.0),
+            (0.78, 0.48, 0.15, 1.0),
+        ),
+        "Earth": (
+            (0.002, 0.012, 0.055, 1.0),
+            (0.018, 0.18, 0.055, 1.0),
+            (0.42, 0.31, 0.11, 1.0),
+        ),
+        "Mars": (
+            (0.08, 0.012, 0.004, 1.0),
+            (0.38, 0.055, 0.012, 1.0),
+            (0.68, 0.22, 0.065, 1.0),
+        ),
+        "Jupiter": (
+            (0.09, 0.032, 0.012, 1.0),
+            (0.44, 0.22, 0.09, 1.0),
+            (0.82, 0.67, 0.42, 1.0),
+        ),
+        "Saturn": (
+            (0.14, 0.075, 0.02, 1.0),
+            (0.52, 0.34, 0.13, 1.0),
+            (0.86, 0.72, 0.44, 1.0),
+        ),
+        "Uranus": (
+            (0.015, 0.11, 0.13, 1.0),
+            (0.08, 0.42, 0.48, 1.0),
+            (0.38, 0.72, 0.75, 1.0),
+        ),
+        "Neptune": (
+            (0.002, 0.012, 0.075, 1.0),
+            (0.012, 0.075, 0.36, 1.0),
+            (0.055, 0.22, 0.72, 1.0),
+        ),
+    }
+    fallback = (
+        tuple(max(0.001, channel * 0.22) for channel in color[:3]) + (1.0,),
+        color,
+        tuple(min(1.0, channel * 1.35 + 0.025) for channel in color[:3])
+        + (1.0,),
+    )
+    dark, middle, light = palettes.get(name, fallback)
     mat = principled_material(
         f"{name} surface",
-        color,
-        metallic=0.03,
-        roughness=0.42,
-        emission=color,
-        emission_strength=0.04,
+        middle,
+        metallic=0.015,
+        roughness=0.48 if not banded else 0.4,
     )
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
@@ -161,24 +208,44 @@ def celestial_material(
     noise = nodes.new("ShaderNodeTexNoise")
     ramp = nodes.new("ShaderNodeValToRGB")
 
-    mapping.inputs["Scale"].default_value = (
-        3.0,
-        3.0,
-        12.0 if banded else 3.0,
-    )
-    noise.inputs["Scale"].default_value = 2.3 if banded else 4.5
-    noise.inputs["Detail"].default_value = 5.0
-    noise.inputs["Roughness"].default_value = 0.72
-    dark = tuple(max(0.001, channel * 0.33) for channel in color[:3]) + (1.0,)
-    light = tuple(min(1.0, channel * 1.55 + 0.035) for channel in color[:3]) + (1.0,)
-    ramp.color_ramp.elements[0].position = 0.22
+    mapping.inputs["Scale"].default_value = (3.0, 3.0, 8.0 if banded else 3.0)
+    noise.inputs["Scale"].default_value = 2.6 if banded else 4.2
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.68
+    noise.inputs["Distortion"].default_value = 0.22
+    ramp.color_ramp.elements[0].position = 0.28 if name != "Earth" else 0.43
     ramp.color_ramp.elements[0].color = dark
-    ramp.color_ramp.elements[1].position = 0.78
+    middle_stop = ramp.color_ramp.elements.new(0.54 if name != "Earth" else 0.56)
+    middle_stop.color = middle
+    ramp.color_ramp.elements[1].position = 0.79 if name != "Earth" else 0.7
     ramp.color_ramp.elements[1].color = light
     links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
     links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
-    links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+
+    texture_output = noise.outputs["Fac"]
+    if banded:
+        wave = nodes.new("ShaderNodeTexWave")
+        wave.wave_type = "BANDS"
+        wave.bands_direction = "Z"
+        wave.inputs["Scale"].default_value = 3.4
+        wave.inputs["Distortion"].default_value = 5.0
+        wave.inputs["Detail"].default_value = 4.0
+        wave.inputs["Detail Scale"].default_value = 1.3
+        mix = nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Fac"].default_value = 0.7
+        links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
+        links.new(wave.outputs["Color"], mix.inputs[1])
+        links.new(noise.outputs["Fac"], mix.inputs[2])
+        texture_output = mix.outputs["Color"]
+
+    links.new(texture_output, ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.07 if banded else 0.2
+    bump.inputs["Distance"].default_value = 0.018
+    links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
@@ -565,13 +632,14 @@ def build_scene() -> None:
     scene.render.filepath = str(OUTPUT / "helios-01-hero.png")
     scene.render.image_settings.color_depth = "8"
 
-    scene.world.color = (0.0015, 0.002, 0.006)
+    scene.world.color = (0.004, 0.004, 0.004)
     scene.world.use_nodes = True
     world_bg = scene.world.node_tree.nodes.get("Background")
-    world_bg.inputs["Color"].default_value = (0.001, 0.0025, 0.009, 1.0)
-    world_bg.inputs["Strength"].default_value = 0.16
+    world_bg.inputs["Color"].default_value = (0.006, 0.006, 0.007, 1.0)
+    world_bg.inputs["Strength"].default_value = 0.24
 
     scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.45
 
     housing_col = collection("01 — Device housing")
     controls_col = collection("02 — Controls and markings")
@@ -580,48 +648,46 @@ def build_scene() -> None:
     glass_col = collection("05 — Glass")
 
     titanium = principled_material(
-        "Black titanium",
-        (0.008, 0.012, 0.02, 1.0),
-        metallic=0.96,
-        roughness=0.18,
+        "Bead-blasted black titanium",
+        (0.022, 0.026, 0.03, 1.0),
+        metallic=0.94,
+        roughness=0.31,
     )
     titanium_soft = principled_material(
-        "Soft titanium",
-        (0.025, 0.032, 0.045, 1.0),
-        metallic=0.88,
-        roughness=0.28,
+        "Satin graphite titanium",
+        (0.052, 0.057, 0.062, 1.0),
+        metallic=0.9,
+        roughness=0.36,
     )
     gold = principled_material(
-        "Warm machined brass",
-        (0.55, 0.22, 0.035, 1.0),
-        metallic=0.98,
-        roughness=0.23,
+        "Satin champagne brass",
+        (0.38, 0.2, 0.065, 1.0),
+        metallic=0.97,
+        roughness=0.3,
     )
     gold_bright = principled_material(
-        "Polished gold",
-        (0.9, 0.34, 0.045, 1.0),
-        metallic=0.92,
-        roughness=0.15,
-    )
-    add_micro_surface(titanium, scale=220.0, strength=0.11)
-    add_micro_surface(titanium_soft, scale=165.0, strength=0.09)
-    add_micro_surface(gold, scale=260.0, strength=0.075)
-    add_micro_surface(gold_bright, scale=300.0, strength=0.055)
-    cyan = principled_material(
-        "Cyan illumination",
-        (0.003, 0.045, 0.075, 1.0),
-        metallic=0.15,
+        "Polished champagne brass",
+        (0.58, 0.34, 0.115, 1.0),
+        metallic=0.96,
         roughness=0.22,
-        emission=(0.003, 0.28, 0.8, 1.0),
-        emission_strength=2.2,
+    )
+    add_micro_surface(titanium, scale=220.0, strength=0.05)
+    add_micro_surface(titanium_soft, scale=165.0, strength=0.045)
+    add_micro_surface(gold, scale=260.0, strength=0.035)
+    add_micro_surface(gold_bright, scale=300.0, strength=0.025)
+    cyan = principled_material(
+        "Ivory calibration enamel",
+        (0.42, 0.45, 0.46, 1.0),
+        metallic=0.02,
+        roughness=0.42,
     )
     warm_light = principled_material(
-        "Amber illumination",
-        (0.12, 0.025, 0.002, 1.0),
-        metallic=0.1,
-        roughness=0.22,
-        emission=(1.0, 0.12, 0.008, 1.0),
-        emission_strength=5.0,
+        "Restrained amber indicator",
+        (0.12, 0.03, 0.004, 1.0),
+        metallic=0.02,
+        roughness=0.32,
+        emission=(0.8, 0.11, 0.006, 1.0),
+        emission_strength=1.15,
     )
     dark_glass = principled_material(
         "Smoked optical glass",
@@ -632,16 +698,16 @@ def build_scene() -> None:
         alpha=0.055,
     )
     top_glass = principled_material(
-        "Instrument glass",
-        (0.018, 0.055, 0.075, 1.0),
-        metallic=0.0,
-        roughness=0.22,
-        transmission=0.48,
-        alpha=0.78,
+        "Black enamel instrument dial",
+        (0.012, 0.014, 0.016, 1.0),
+        metallic=0.18,
+        roughness=0.3,
+        transmission=0.0,
+        alpha=1.0,
     )
     top_glass_bsdf = top_glass.node_tree.nodes.get("Principled BSDF")
     if "IOR Level" in top_glass_bsdf.inputs:
-        top_glass_bsdf.inputs["IOR Level"].default_value = 0.16
+        top_glass_bsdf.inputs["IOR Level"].default_value = 0.22
 
     # Device body: layered construction with a recessed illuminated instrument bed.
     base = cylinder(
@@ -699,19 +765,19 @@ def build_scene() -> None:
         bevel_width=0.045,
     )
     torus(
-        "Inner illuminated bezel",
+        "Inner enamel chapter ring",
         3.83,
-        0.035,
+        0.018,
         (0.0, 0.0, 0.995),
         cyan,
         col=housing_col,
     )
     torus(
-        "Lower cyan seam",
+        "Lower inset seam",
         4.43,
-        0.025,
+        0.014,
         (0.0, 0.0, 0.2),
-        cyan,
+        titanium_soft,
         col=housing_col,
     )
 
@@ -842,7 +908,7 @@ def build_scene() -> None:
     # The core and its nested energy halos.
     sun = sphere(
         "Solar core",
-        0.49,
+        0.39,
         (0.0, 0.0, 1.57),
         sun_material(),
         segments=96,
@@ -872,32 +938,28 @@ def build_scene() -> None:
         animate_scale(halo, 30, 50)
 
     sun_light_data = bpy.data.lights.new("Solar light", "POINT")
-    sun_light_data.energy = 650
-    sun_light_data.color = (1.0, 0.18, 0.035)
-    sun_light_data.shadow_soft_size = 1.25
+    sun_light_data.energy = 100
+    sun_light_data.color = (1.0, 0.38, 0.08)
+    sun_light_data.shadow_soft_size = 0.7
     sun_light = bpy.data.objects.new("Solar light", sun_light_data)
     planets_col.objects.link(sun_light)
     sun_light.location = (0.0, 0.0, 1.57)
     sun_light.data.energy = 0
     sun_light.data.keyframe_insert("energy", frame=28)
-    sun_light.data.energy = 520
+    sun_light.data.energy = 100
     sun_light.data.keyframe_insert("energy", frame=48)
 
     orbit_gold = principled_material(
-        "Machined orbital brass",
-        (0.42, 0.15, 0.025, 1.0),
+        "Precision champagne-brass rail",
+        (0.34, 0.18, 0.055, 1.0),
         metallic=0.97,
-        roughness=0.19,
-        emission=(0.7, 0.055, 0.003, 1.0),
-        emission_strength=0.16,
+        roughness=0.27,
     )
     orbit_blue = principled_material(
-        "Blued steel orbital rail",
-        (0.01, 0.04, 0.075, 1.0),
-        metallic=0.9,
-        roughness=0.2,
-        emission=(0.0, 0.16, 0.7, 1.0),
-        emission_strength=0.22,
+        "Heat-blued steel orbital rail",
+        (0.016, 0.026, 0.036, 1.0),
+        metallic=0.94,
+        roughness=0.29,
     )
 
     planet_specs = [
@@ -939,13 +1001,11 @@ def build_scene() -> None:
         0.158,
         (0.0, 0.0, 0.0),
         principled_material(
-            "Earth atmospheric glow",
-            (0.01, 0.12, 0.4, 1.0),
-            roughness=0.12,
-            transmission=0.35,
-            alpha=0.42,
-            emission=(0.0, 0.11, 0.8, 1.0),
-            emission_strength=0.45,
+            "Earth atmospheric shell",
+            (0.025, 0.11, 0.24, 1.0),
+            roughness=0.2,
+            transmission=0.16,
+            alpha=0.13,
         ),
         segments=48,
         rings=24,
@@ -955,18 +1015,31 @@ def build_scene() -> None:
     earth_cloud.location = (0.0, 0.0, 0.0)
 
     saturn = created["Saturn"]
-    saturn_ring = torus(
+    saturn_dust = principled_material(
+        "Saturn ring dust",
+        (0.12, 0.07, 0.025, 1.0),
+        metallic=0.0,
+        roughness=0.66,
+        alpha=0.72,
+    )
+    saturn_ring = annulus(
         "Saturn rings",
-        0.33,
-        0.055,
+        0.335,
+        0.285,
+        0.008,
         (0.0, 0.0, 0.0),
-        gold_bright,
-        rotation=(math.radians(18), 0.0, math.radians(12)),
+        saturn_dust,
+        vertices=96,
         col=planets_col,
+        bevel_width=0.002,
     )
     saturn_ring.parent = saturn
     saturn_ring.location = (0.0, 0.0, 0.0)
-    saturn_ring.scale.z = 0.24
+    saturn_ring.rotation_euler = (
+        math.radians(18),
+        0.0,
+        math.radians(12),
+    )
 
     jupiter = created["Jupiter"]
     jupiter_band = torus(
@@ -980,6 +1053,8 @@ def build_scene() -> None:
     jupiter_band.parent = jupiter
     jupiter_band.location = (0.0, 0.0, 0.0)
     jupiter_band.scale.z = 0.28
+    jupiter_band.hide_render = True
+    jupiter_band.hide_viewport = True
 
     # Glass canopy rises from the body during the reveal.
     dome = sphere(
@@ -1004,10 +1079,10 @@ def build_scene() -> None:
 
     # Hero floor with a gentle reflection.
     floor_mat = principled_material(
-        "Studio floor",
-        (0.002, 0.004, 0.009, 1.0),
-        metallic=0.32,
-        roughness=0.19,
+        "Neutral studio floor",
+        (0.012, 0.013, 0.014, 1.0),
+        metallic=0.08,
+        roughness=0.3,
     )
     floor = cylinder(
         "Studio plinth",
@@ -1018,46 +1093,48 @@ def build_scene() -> None:
         vertices=160,
         bevel_width=0.12,
     )
-    torus(
+    plinth_halo = torus(
         "Plinth halo",
         6.7,
         0.018,
         (0.0, 0.0, -0.325),
         cyan,
     )
+    plinth_halo.hide_render = True
+    plinth_halo.hide_viewport = True
 
     target = empty("Camera target", (0.0, 0.0, 0.48))
     add_area_light(
         "Key softbox",
         (4.8, -6.8, 10.5),
-        1550,
-        (0.74, 0.88, 1.0),
-        5.5,
+        1350,
+        (1.0, 0.92, 0.82),
+        6.5,
         target,
     )
     add_area_light(
-        "Blue edge",
+        "Neutral fill",
         (-6.5, -1.2, 5.0),
-        980,
-        (0.06, 0.25, 1.0),
-        4.0,
+        380,
+        (0.52, 0.62, 0.72),
+        5.0,
         target,
     )
     warm_rim = add_area_light(
-        "Warm rim",
+        "Subtle brass rim",
         (4.2, 6.0, 6.5),
-        820,
-        (1.0, 0.12, 0.018),
-        3.6,
+        460,
+        (1.0, 0.5, 0.22),
+        4.5,
         target,
     )
-    warm_rim.data.specular_factor = 0.0
+    warm_rim.data.specular_factor = 0.12
     add_area_light(
         "Front label light",
         (0.0, -6.0, 2.8),
-        520,
-        (0.1, 0.5, 1.0),
-        2.5,
+        260,
+        (0.82, 0.88, 1.0),
+        3.0,
         target,
     )
 
@@ -1068,7 +1145,7 @@ def build_scene() -> None:
     camera.data.lens = 52
     camera.data.dof.use_dof = True
     camera.data.dof.focus_object = target
-    camera.data.dof.aperture_fstop = 4.5
+    camera.data.dof.aperture_fstop = 5.6
     track_to(camera, target)
 
     camera.location = (9.6, -12.8, 7.5)
