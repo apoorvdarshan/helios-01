@@ -10,8 +10,6 @@ device containing a miniature mechanical solar system beneath an optical dome.
 - `output/helios-01-hero.png` — rendered hero frame
 - `output/helios-01-final.png` — Cycles/Metal final product render
 - `output/helios-01-realistic.png` — restrained photoreal material and lighting pass
-- `output/helios-01-preview.mp4` — lightweight square animation preview
-- `output/blender-live-demo.mp4` — real 1080p recording of the animation playing in Blender
 - `output/helios-01-reference.png` — image-generated industrial-design reference
 - `output/preview-contact-sheet.png` — four-frame animation overview
 
